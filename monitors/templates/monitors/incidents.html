@@ -1,0 +1,20 @@
+{% extends "monitors/base.html" %}
+{% block title %}Incidents & AI Diagnostics{% endblock %}
+
+{% block content %}
+  <div class="card">
+    <h2>Incident History & Gemini AI Diagnoses</h2>
+    {% for log in failed_logs %}
+      <div style="border-bottom: 1px solid #334155; padding: 12px 0;">
+        <h4>{{ log.monitor.name }} — HTTP {{ log.status_code }}</h4>
+        <p><strong>URL:</strong> {{ log.monitor.url }}</p>
+        {% if log.checked_at %}<p><strong>Time:</strong> {{ log.checked_at }}</p>{% endif %}
+        {% if log.error_message %}<p><strong>Error:</strong> {{ log.error_message }}</p>{% endif %}
+        {% if log.ai_diagnosis %}<p style="white-space: pre-line;">{{ log.ai_diagnosis }}</p>{% endif %}
+        <a href="{% url 'monitor_detail' log.monitor.pk %}" class="btn" style="margin-top: 8px;">View Monitor Details</a>
+      </div>
+    {% empty %}
+      <p>No incidents recorded yet.</p>
+    {% endfor %}
+  </div>
+{% endblock %}

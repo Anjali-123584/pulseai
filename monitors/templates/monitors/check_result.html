@@ -1,0 +1,44 @@
+{% extends "monitors/base.html" %}
+{% block title %}Check Result - {{ monitor.name }}{% endblock %}
+
+{% block content %}
+  <div class="card">
+    <h2>Check Result: {{ monitor.name }}</h2>
+    <p><strong>URL:</strong> {{ monitor.url }}</p>
+
+    {% if latest_log %}
+      <p>
+        <strong>Status:</strong>
+        {% if latest_log.is_up %}
+          <span class="badge-up">OPERATIONAL (UP)</span>
+        {% else %}
+          <span class="badge-down">INCIDENT (DOWN)</span>
+        {% endif %}
+      </p>
+      <p><strong>HTTP Status Code:</strong> {{ latest_log.status_code }}</p>
+      <p><strong>Response Time:</strong> {{ latest_log.response_time_ms }} ms</p>
+
+      {% if latest_log.error_message %}
+        <p><strong>Error Details:</strong> {{ latest_log.error_message }}</p>
+      {% endif %}
+
+      {% if latest_log.ai_diagnosis %}
+        <div class="card" style="background: #0f172a; margin-top: 14px;">
+          <h3>Gemini AI Diagnosis</h3>
+          <p style="white-space: pre-line;">{{ latest_log.ai_diagnosis }}</p>
+        </div>
+      {% endif %}
+    {% else %}
+      <p>No check logs recorded yet for this monitor.</p>
+    {% endif %}
+
+    <div style="margin-top: 16px; display: flex; gap: 10px; flex-wrap: wrap;">
+      <form method="post" action="{% url 'check_now_page' monitor.pk %}">
+        {% csrf_token %}
+        <button type="submit" class="btn">⚡ Run Again</button>
+      </form>
+      <a href="{% url 'monitor_detail' monitor.pk %}" class="btn">View History</a>
+      <a href="{% url 'dashboard' %}" class="btn">Back to Dashboard</a>
+    </div>
+  </div>
+{% endblock %}

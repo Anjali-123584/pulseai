@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}PulseAI{% endblock %}</title>
+  <style>
+    body { margin: 0; font-family: Arial, sans-serif; background: #0f172a; color: #f8fafc; }
+    nav { display: flex; gap: 18px; padding: 14px 24px; background: #1e293b; border-bottom: 1px solid #334155; }
+    nav a { color: #e2e8f0; text-decoration: none; font-weight: 600; }
+    nav a:hover { color: #38bdf8; }
+    .container { max-width: 1100px; margin: 24px auto; padding: 0 20px; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 18px; margin-bottom: 18px; }
+    .btn { background: #2563eb; color: #fff; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; text-decoration: none; display: inline-block; }
+    .btn:hover { background: #1d4ed8; }
+    .badge-up { color: #4ade80; font-weight: bold; }
+    .badge-down { color: #f87171; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <nav>
+    <a href="{% url 'dashboard' %}">Dashboard</a>
+    <a href="{% url 'incidents_page' %}">Incidents & Logs</a>
+  </nav>
+  <div class="container">
+    {% block content %}{% endblock %}
+  </div>
+</body>
+</html>

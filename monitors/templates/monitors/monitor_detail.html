@@ -1,0 +1,132 @@
+{% extends "monitors/base.html" %}
+{% block title %}{{ monitor.name }} - Details{% endblock %}
+
+{% block content %}
+  <div class="card">
+    <h2>{{ monitor.name }}</h2>
+    <p><strong>URL:</strong> {{ monitor.url }}</p>
+    <p>
+      <strong>SSL Certificate:</strong>
+      {% if ssl_info.status_type == "ok" %}
+        <span class="badge-up">{{ ssl_info.label }}</span>
+      {% elif ssl_info.status_type == "warning" %}
+        <span style="background: #f59e0b; color: #090d16; padding: 3px 10px; border-radius: 999px; font-weight: 700; font-size: 0.85rem;">
+          {{ ssl_info.label }}
+        </span>
+      {% elif ssl_info.status_type == "danger" %}
+        <span class="badge-down">{{ ssl_info.label }}</span>
+      {% else %}
+        <span>{{ ssl_info.label }}</span>
+      {% endif %}
+    </p>
+
+    <div style="margin-top: 12px; display: flex; gap: 10px; flex-wrap: wrap;">
+      <form method="post" action="{% url 'check_now_page' monitor.pk %}">
+        {% csrf_token %}
+        <button type="submit" class="btn">⚡ Check Now</button>
+      </form>
+      <form method="post" action="">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="generate_postmortem">
+        <button type="submit" class="btn">📋 Generate AI Post-Mortem</button>
+      </form>
+      <a href="{% url 'dashboard' %}" class="btn">Back to Dashboard</a>
+    </div>
+  </div>
+
+  {% if postmortem_report %}
+    <div class="card">
+      <h3>AI Incident Post-Mortem</h3>
+      <div style="white-space: pre-line; line-height: 1.6;">{{ postmortem_report }}</div>
+    </div>
+  {% endif %}
+
+  <div class="card">
+    <h3>Response Time Trend (ms)</h3>
+    <div style="position: relative; height: 260px; width: 100%;">
+      <canvas id="latencyChart"></canvas>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Recent Ping History</h3>
+    {% for log in logs %}
+      <div style="border-bottom: 1px solid #334155; padding: 12px 0;">
+        <p>
+          <strong>Status:</strong>
+          {% if log.is_up %}
+            <span class="badge-up">UP</span>
+          {% else %}
+            <span class="badge-down">DOWN</span>
+          {% endif %}
+          | <strong>HTTP:</strong> {{ log.status_code }}
+          | <strong>Response Time:</strong> {{ log.response_time_ms }} ms
+          {% if log.checked_at %}| <strong>Checked:</strong> {{ log.checked_at }}{% endif %}
+        </p>
+        {% if log.error_message %}
+          <p><strong>Error:</strong> {{ log.error_message }}</p>
+        {% endif %}
+        {% if log.ai_diagnosis %}
+          <p style="white-space: pre-line; margin-top: 6px;">{{ log.ai_diagnosis }}</p>
+        {% endif %}
+      </div>
+    {% empty %}
+      <p>No ping logs available yet.</p>
+    {% endfor %}
+  </div>
+
+  {{ chart_labels|json_script:"chart-labels-data" }}
+  {{ chart_latencies|json_script:"chart-latencies-data" }}
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script>
+    (function () {
+      const canvas = document.getElementById("latencyChart");
+      if (!canvas || typeof Chart === "undefined") return;
+
+      const labelsEl = document.getElementById("chart-labels-data");
+      const latenciesEl = document.getElementById("chart-latencies-data");
+      if (!labelsEl || !latenciesEl) return;
+
+      const labels = JSON.parse(labelsEl.textContent);
+      const latencies = JSON.parse(latenciesEl.textContent);
+
+      new Chart(canvas.getContext("2d"), {
+        type: "line",
+        data: {
+          labels: labels,
+          datasets: [{
+            label: "Response Time (ms)",
+            data: latencies,
+            borderColor: "#60a5fa",
+            backgroundColor: "rgba(96, 165, 250, 0.15)",
+            borderWidth: 2,
+            tension: 0.3,
+            fill: true,
+            pointRadius: 3
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              labels: { color: "#cbd5e1" }
+            }
+          },
+          scales: {
+            x: {
+              ticks: { color: "#94a3b8" },
+              grid: { color: "rgba(148, 163, 184, 0.1)" }
+            },
+            y: {
+              beginAtZero: true,
+              ticks: { color: "#94a3b8" },
+              grid: { color: "rgba(148, 163, 184, 0.1)" }
+            }
+          }
+        }
+      });
+    })();
+  </script>
+{% endblock %}

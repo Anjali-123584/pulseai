@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PulseAI - Uptime & AI Diagnostics</title>
+    <!-- Include Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg: #090d16;
+            --card: #131c31;
+            --text: #f8fafc;
+            --muted: #94a3b8;
+            --up: #10b981;
+            --down: #ef4444;
+            --accent: #3b82f6;
+            --border: #1e293b;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 2.5rem;
+        }
+        .container { max-width: 1200px; margin: 0 auto; }
+        .top-nav {
+            display: flex;
+            gap: 1.25rem;
+            margin-bottom: 1.25rem;
+            padding-bottom: 0.75rem;
+            border-bottom: 1px solid var(--border);
+        }
+        .top-nav a {
+            color: var(--muted);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.92rem;
+        }
+        .top-nav a:hover, .top-nav a.active {
+            color: #60a5fa;
+        }
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 1.25rem;
+        }
+        h1 { margin: 0; font-size: 2rem; font-weight: 800; color: #60a5fa; }
+        
+        /* Top Section Layout for Stats & Chart */
+        .top-section {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 1.5rem;
+            margin-bottom: 2.5rem;
+        }
+        @media (max-width: 768px) {
+            .top-section { grid-template-columns: 1fr; }
+        }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 1rem;
+        }
+        .stat-card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 0.75rem;
+            padding: 1.25rem 1.5rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        .stat-card .label { font-size: 0.8rem; color: var(--muted); text-transform: uppercase; font-weight: 600; }
+        .stat-card .value { font-size: 1.75rem; font-weight: 700; margin-top: 0.35rem; color: #fff; }
+        
+        .chart-card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 0.75rem;
+            padding: 1rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 160px;
+            position: relative;
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            padding: 0.3rem 0.8rem;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 700;
+        }
+        .badge-up { background: rgba(16, 185, 129, 0.15); color: var(--up); border: 1px solid rgba(16, 185, 129, 0.3); }
+        .badge-down { background: rgba(239, 68, 68, 0.15); color: var(--down); border: 1px solid rgba(239, 68, 68, 0.3); }
+        .pulse-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+        .badge-up .pulse-dot { background: var(--up); box-shadow: 0 0 8px var(--up); }
+        .badge-down .pulse-dot { background: var(--down); box-shadow: 0 0 8px var(--down); }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            gap: 1.25rem;
+            margin-bottom: 3rem;
+        }
+        .card {
+            background: var(--card);
+            border-radius: 1rem;
+            padding: 1.5rem;
+            border: 1px solid var(--border);
+        }
+        .card h3 { margin: 0 0 0.5rem 0; font-size: 1.2rem; }
+        .url { color: var(--muted); font-size: 0.85rem; word-break: break-all; margin-bottom: 1.25rem; }
+        table { width: 100%; border-collapse: collapse; background: var(--card); border-radius: 1rem; overflow: hidden; border: 1px solid var(--border); }
+        th, td { padding: 1rem 1.25rem; text-align: left; border-bottom: 1px solid var(--border); font-size: 0.9rem; }
+        th { background: #0f172a; color: var(--muted); font-weight: 600; font-size: 0.8rem; text-transform: uppercase; }
+        .ai-box {
+            background: rgba(59, 130, 246, 0.08);
+            border-left: 3px solid var(--accent);
+            padding: 0.75rem;
+            border-radius: 0.35rem;
+            font-size: 0.85rem;
+            color: #cbd5e1;
+            margin-top: 0.35rem;
+        }
+        button {
+            background: var(--accent);
+            color: white;
+            border: none;
+            padding: 0.6rem 1.25rem;
+            border-radius: 0.5rem;
+            cursor: pointer;
+            font-weight: 600;
+        }
+        button:hover { opacity: 0.9; }
+        .btn-sm {
+            padding: 0.45rem 0.85rem;
+            font-size: 0.8rem;
+            background: #1e293b;
+            color: var(--text);
+            border: 1px solid #334155;
+            border-radius: 0.5rem;
+            margin-right: 0.4rem;
+            text-decoration: none;
+            display: inline-block;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .btn-sm:hover { border-color: #60a5fa; }
+        .btn-danger { background: rgba(239, 68, 68, 0.1); color: var(--down); border: 1px solid rgba(239, 68, 68, 0.2); }
+        .form-container { background: var(--card); border: 1px solid var(--border); border-radius: 1rem; padding: 1.75rem; margin-bottom: 3rem; max-width: 500px; }
+        .form-group { margin-bottom: 1.15rem; }
+        .form-group label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 0.4rem; }
+        .form-group input { width: 100%; padding: 0.7rem; background: #090d16; border: 1px solid var(--border); border-radius: 0.5rem; color: white; box-sizing: border-box; }
+        .section-title { font-size: 1.35rem; font-weight: 700; margin-bottom: 1rem; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <nav class="top-nav">
+            <a href="{% url 'dashboard' %}" class="active">Dashboard</a>
+            <a href="{% url 'incidents_page' %}">Incidents & Logs</a>
+        </nav>
+
+        <header>
+            <div>
+                <h1>⚡ PulseAI</h1>
+                <small style="color: var(--muted);">Autonomous Uptime Monitoring & Gemini AI Diagnostics</small>
+            </div>
+            <button onclick="loadDashboard()">↻ Refresh Data</button>
+        </header>
+
+        <!-- Stats Overview & Health Chart Section -->
+        <div class="top-section">
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="label">Total Monitors</div>
+                    <div class="value" id="stat-total">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="label">Operational</div>
+                    <div class="value" id="stat-up" style="color: var(--up);">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="label">Active Incidents</div>
+                    <div class="value" id="stat-down" style="color: var(--down);">0</div>
+                </div>
+            </div>
+            <div class="chart-card">
+                <canvas id="healthChart"></canvas>
+            </div>
+        </div>
+
+        <div id="alerts-container"></div>
+
+        <!-- Add Monitor Section -->
+        <div class="form-container">
+            <h3>+ Add New Website Monitor</h3>
+            <form id="add-monitor-form" onsubmit="createMonitor(event)">
+                <div class="form-group">
+                    <label>Monitor Name</label>
+                    <input type="text" id="mon-name" placeholder="e.g. My Production API" required>
+                </div>
+                <div class="form-group">
+                    <label>Website URL</label>
+                    <input type="url" id="mon-url" placeholder="https://example.com" required>
+                </div>
+                <div class="form-group">
+                    <label>Check Interval (Minutes)</label>
+                    <input type="number" id="mon-interval" value="5" min="1" required>
+                </div>
+                <button type="submit" style="width: 100%;">Create Monitor</button>
+            </form>
+        </div>
+
+        <div class="section-title">Active Monitors</div>
+        <div id="monitors-grid" class="grid">
+            <p style="color: var(--muted);">Loading monitors...</p>
+        </div>
+
+        <div class="section-title">Recent Ping Logs & AI Diagnostics</div>
+        <table>
+            <thead>
+                <tr>
+                    <th>Monitor Name</th>
+                    <th>Status</th>
+                    <th>Response Time</th>
+                    <th>Timestamp</th>
+                    <th>Gemini AI Diagnosis</th>
+                </tr>
+            </thead>
+            <tbody id="logs-body">
+                <tr><td colspan="5" style="color: var(--muted); text-align: center;">Loading ping logs...</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <script>
+        let healthChartInstance = null;
+        const csrfTokenValue = "{{ csrf_token }}";
+        const checkNowUrlTemplate = "{% url 'check_now_page' 0 %}";
+        const detailUrlTemplate = "{% url 'monitor_detail' 0 %}";
+
+        function getCookie(name) {
+            let cookieValue = null;
+            if (document.cookie && document.cookie !== '') {
+                const cookies = document.cookie.split(';');
+                for (let i = 0; i < cookies.length; i++) {
+                    const cookie = cookies[i].trim();
+                    if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                        break;
+                    }
+                }
+            }
+            return cookieValue || csrfTokenValue;
+        }
+
+        function updateChart(upCount, downCount) {
+            const canvas = document.getElementById('healthChart');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            
+            if (healthChartInstance) {
+                healthChartInstance.data.datasets[0].data = [upCount, downCount];
+                healthChartInstance.update();
+                return;
+            }
+
+            if (typeof Chart === 'undefined') return;
+
+            healthChartInstance = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Operational', 'Incidents'],
+                    datasets: [{
+                        data: [upCount, downCount],
+                        backgroundColor: ['#10b981', '#ef4444'],
+                        borderWidth: 0,
+                        hoverOffset: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'right',
+                            labels: {
+                                color: '#94a3b8',
+                                font: { size: 11 },
+                                boxWidth: 12
+                            }
+                        }
+                    },
+                    cutout: '70%'
+                }
+            });
+        }
+
+        async function loadDashboard() {
+            try {
+                const monRes = await fetch('/api/monitors/');
+                const monitors = await monRes.json();
+                
+                const monitorMap = {};
+                monitors.forEach(m => { monitorMap[m.id] = m.name; });
+
+                const logRes = await fetch('/api/logs/');
+                const logs = await logRes.json();
+
+                document.getElementById('stat-total').innerText = monitors.length;
+                
+                let upCount = 0;
+                let downCount = 0;
+
+                monitors.forEach(m => {
+                    const mLogs = logs.filter(l => l.monitor === m.id);
+                    if (mLogs.length > 0 && !mLogs[0].is_up) {
+                        downCount++;
+                    } else {
+                        upCount++;
+                    }
+                });
+
+                document.getElementById('stat-up').innerText = upCount;
+                document.getElementById('stat-down').innerText = downCount;
+
+                updateChart(upCount, downCount);
+
+                const grid = document.getElementById('monitors-grid');
+                if (monitors.length === 0) {
+                    grid.innerHTML = '<p style="color: var(--muted);">No monitors added yet.</p>';
+                } else {
+                    grid.innerHTML = monitors.map(m => {
+                        const mLogs = logs.filter(l => l.monitor === m.id);
+                        let uptimePercentage = "100.0%";
+                        if (mLogs.length > 0) {
+                            const successCount = mLogs.filter(l => l.is_up).length;
+                            uptimePercentage = ((successCount / mLogs.length) * 100).toFixed(1) + "%";
+                        }
+
+                        const checkActionUrl = checkNowUrlTemplate.replace('/0/', `/${m.id}/`);
+                        const detailPageUrl = detailUrlTemplate.replace('/0/', `/${m.id}/`);
+                        const csrftoken = getCookie('csrftoken');
+
+                        return `
+                            <div class="card">
+                                <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.5rem;">
+                                    <h3>${m.name}</h3>
+                                    <span style="font-size: 0.85rem; font-weight: 700; color: var(--up); background: rgba(16, 185, 129, 0.1); padding: 0.2rem 0.6rem; border-radius: 9999px;">${uptimePercentage} Uptime</span>
+                                </div>
+                                <div class="url">${m.url}</div>
+                                <div style="font-size: 0.85rem; color: var(--muted); margin-bottom: 1rem;">
+                                    Check every ${m.interval_minutes} mins
+                                </div>
+                                <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 0.35rem;">
+                                    <form method="post" action="${checkActionUrl}" style="display: inline; margin: 0;">
+                                        <input type="hidden" name="csrfmiddlewaretoken" value="${csrftoken}">
+                                        <button type="submit" class="btn-sm" id="btn-check-${m.id}">⚡ Check Now</button>
+                                    </form>
+                                    <a href="${detailPageUrl}" class="btn-sm">Details</a>
+                                    <button class="btn-sm btn-danger" onclick="deleteMonitor(${m.id}, '${m.name}')">🗑 Delete</button>
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+                }
+
+                const tbody = document.getElementById('logs-body');
+                const alertsContainer = document.getElementById('alerts-container');
+
+                if (logs.length > 0) {
+                    const recentFailures = logs.filter(log => !log.is_up);
+                    if (recentFailures.length > 0) {
+                        const latestDown = recentFailures[0];
+                        const monitorName = monitorMap[latestDown.monitor] || `ID #${latestDown.monitor}`;
+                        
+                        alertsContainer.innerHTML = `
+                            <div style="background: rgba(239, 68, 68, 0.12); border: 1px solid var(--down); padding: 1.25rem; border-radius: 1rem; margin-bottom: 2rem;">
+                                <h3 style="color: var(--down); margin: 0 0 0.5rem 0;">🚨 Active Incident Alert</h3>
+                                <p style="margin: 0 0 0.5rem 0; font-size: 0.95rem;">Monitor <strong>"${monitorName}"</strong> experienced a failure at ${new Date(latestDown.checked_at).toLocaleString()}</p>
+                                ${latestDown.ai_diagnosis ? `<div class="ai-box"><strong>Gemini AI Diagnosis:</strong> ${latestDown.ai_diagnosis}</div>` : ''}
+                            </div>
+                        `;
+                    } else {
+                        alertsContainer.innerHTML = '';
+                    }
+                } else {
+                    alertsContainer.innerHTML = '';
+                }
+
+                if (logs.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="5" style="color: var(--muted); text-align: center;">No ping logs recorded yet.</td></tr>';
+                } else {
+                    tbody.innerHTML = logs.map(log => {
+                        const monitorName = monitorMap[log.monitor] || `#${log.monitor}`;
+                        return `
+                            <tr>
+                                <td style="font-weight: 500;">${monitorName}</td>
+                                <td>
+                                    <span class="badge ${log.is_up ? 'badge-up' : 'badge-down'}">
+                                        <span class="pulse-dot"></span>
+                                        ${log.is_up ? 'UP' : 'DOWN'} (${log.status_code || 'ERR'})
+                                    </span>
+                                </td>
+                                <td>${log.response_time_ms} ms</td>
+                                <td style="color: var(--muted);">${new Date(log.checked_at).toLocaleString()}</td>
+                                <td>
+                                    ${log.ai_diagnosis 
+                                        ? `<div class="ai-box">${log.ai_diagnosis}</div>` 
+                                        : '<span style="color: var(--muted);">System healthy</span>'}
+                                </td>
+                            </tr>
+                        `;
+                    }).join('');
+                }
+            } catch (err) {
+                console.error("Error fetching dashboard data:", err);
+            }
+        }
+
+        async function deleteMonitor(monitorId, monitorName) {
+            if (!confirm(`Are you sure you want to delete "${monitorName}"?`)) return;
+
+            try {
+                const response = await fetch(`/api/monitors/${monitorId}/`, {
+                    method: 'DELETE',
+                    headers: { 'X-CSRFToken': getCookie('csrftoken') }
+                });
+                if (response.ok) loadDashboard();
+                else alert('Failed to delete monitor.');
+            } catch (err) {
+                console.error('Error deleting monitor:', err);
+            }
+        }
+
+        async function createMonitor(event) {
+            event.preventDefault();
+            const name = document.getElementById('mon-name').value;
+            const url = document.getElementById('mon-url').value;
+            const interval_minutes = document.getElementById('mon-interval').value;
+
+            try {
+                const response = await fetch('/api/monitors/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': getCookie('csrftoken')
+                    },
+                    body: JSON.stringify({ name, url, interval_minutes })
+                });
+
+                if (response.ok) {
+                    document.getElementById('add-monitor-form').reset();
+                    loadDashboard();
+                } else {
+                    alert('Failed to create monitor. Please check the URL.');
+                }
+            } catch (err) {
+                console.error('Error creating monitor:', err);
+            }
+        }
+
+        loadDashboard();
+        setInterval(loadDashboard, 30000);
+    </script>
+</body>
+</html>
